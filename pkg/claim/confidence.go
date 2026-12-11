@@ -1,5 +1,7 @@
 package claim
 
+import "math"
+
 // ConfidenceTier categorizes numerical verification probabilities.
 type ConfidenceTier string
 
@@ -12,7 +14,7 @@ const (
 
 // ClassifyConfidence maps a 0.0-1.0 probability float to ConfidenceTier.
 func ClassifyConfidence(score float64) ConfidenceTier {
-	if score < 0.0 || score > 1.0 {
+	if math.IsNaN(score) || math.IsInf(score, 0) || score < 0.0 || score > 1.0 {
 		return TierInvalid
 	}
 	if score >= 0.85 {
