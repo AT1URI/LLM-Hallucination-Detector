@@ -34,3 +34,28 @@ func TestMarkdownTable_Render(t *testing.T) {
 		t.Fatalf("expected empty string for table without headers, got: %s", empty.Render())
 	}
 }
+
+func TestMarkdownTable_EscapingAndColumnNormalization(t *testing.T) {
+	tbl := MarkdownTable{
+		Headers: []string{"Col|A", "Col\nB", "Col C"},
+		Rows: [][]string{
+			{"val|1", "line1\nline2"},
+			{"x", "y", "z", "extra"},
+		},
+	}
+
+	out := tbl.Render()
+	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+	if len(lines) != 4 {
+		t.Fatalf("expected 4 rendered lines, got %d:\n%s", len(lines), out)
+	}
+	if lines[0] != `| Col\|A | Col B | Col C |` {
+		t.Fatalf("unexpected header line: %s", lines[0])
+	}
+	if lines[2] != `| val\|1 | line1 line2 |  |` {
+		t.Fatalf("unexpected padded/escaped row 1: %s", lines[2])
+	}
+	if lines[3] != `| x | y | z |` {
+		t.Fatalf("unexpected truncated row 2: %s", lines[3])
+	}
+}
