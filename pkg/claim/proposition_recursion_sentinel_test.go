@@ -62,6 +62,13 @@ func TestPropositionRecursionSentinel_DirectCycleIntercept(t *testing.T) {
 	}
 }
 
+func TestPropositionRecursionSentinel_MissingTarget(t *testing.T) {
+	sentinel := NewPropositionRecursionSentinel(DefaultPropositionSentinelConfig())
+	if _, err := sentinel.ResolveDependencyChain("unknown-id"); err == nil {
+		t.Fatal("expected error for unknown proposition id")
+	}
+}
+
 func TestPropositionRecursionSentinel_IndirectMultiHopCycle(t *testing.T) {
 	sentinel := NewPropositionRecursionSentinel(DefaultPropositionSentinelConfig())
 
