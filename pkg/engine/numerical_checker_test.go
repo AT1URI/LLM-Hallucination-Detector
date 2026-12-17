@@ -113,3 +113,22 @@ func TestCheckNumericalConsistency_Ungrounded(t *testing.T) {
 		t.Errorf("expected UNGROUNDED, got %s", res.Verdict)
 	}
 }
+
+func TestCheckNumericalConsistency_NegativeAndNaNTolerance(t *testing.T) {
+	// Exact matches must remain CONSISTENT even when negative or NaN tolerance is passed
+	resNeg := CheckNumericalConsistency("Distance was 5 km", "Distance measured 5000 m", -5.0)
+	if resNeg.Verdict != VerdictConsistent {
+		t.Fatalf("expected CONSISTENT with negative tolerance on exact match, got %s", resNeg.Verdict)
+	}
+
+	resNaN := CheckNumericalConsistency("Weight is 10 kg", "Weight is 10000 g", math.NaN())
+	if resNaN.Verdict != VerdictConsistent {
+		t.Fatalf("expected CONSISTENT with NaN tolerance on exact match, got %s", resNaN.Verdict)
+	}
+
+	// Non-exact mismatch with negative tolerance clamped to 0% still yields CONTRADICTION
+	resDiff := CheckNumericalConsistency("Weight is 10.5 kg", "Weight is 10 kg", -2.0)
+	if resDiff.Verdict != VerdictContradiction {
+		t.Fatalf("expected CONTRADICTION for mismatch under clamped 0%% tolerance, got %s", resDiff.Verdict)
+	}
+}

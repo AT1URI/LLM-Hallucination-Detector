@@ -101,6 +101,9 @@ func ParseQuantity(text string) (*Quantity, error) {
 	if err != nil {
 		return nil, err
 	}
+	if math.IsNaN(val) || math.IsInf(val, 0) {
+		return nil, ErrInvalidQuantity
+	}
 
 	var dim UnitDimension = DimensionDimensionless
 	var scale float64 = 1.0
@@ -175,6 +178,9 @@ func CheckNumericalConsistency(claimText, premiseText string, tolerancePct float
 		relErr = math.Abs(qClaim.CanonicalValue-qPremise.CanonicalValue) / denom
 	}
 
+	if math.IsNaN(tolerancePct) || tolerancePct < 0 {
+		tolerancePct = 0.0
+	}
 	tolRatio := tolerancePct / 100.0
 	if relErr <= tolRatio {
 		return NumericalEvaluation{
