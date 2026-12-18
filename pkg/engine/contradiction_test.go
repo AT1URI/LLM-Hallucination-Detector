@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"math"
 	"testing"
 )
 
@@ -70,5 +71,21 @@ func TestContradictionEngine_EntailmentAndNeutral(t *testing.T) {
 	}
 	if res.ConsistencyScore != 0.5 {
 		t.Errorf("expected consistency 0.5, got %f", res.ConsistencyScore)
+	}
+}
+
+func TestContradictionEngine_ZeroPremiseAndInfiniteTolerance(t *testing.T) {
+	engine := NewContradictionEngine(math.Inf(1))
+	if engine.NumericalTolerance != 0.05 {
+		t.Fatalf("expected +Inf tolerance to fall back to 0.05, got %f", engine.NumericalTolerance)
+	}
+
+	// Claim asserting 100 errors against premise stating 0 errors must conflict
+	res := engine.EvaluateMatrix(
+		[]string{"The deployment reported 100 critical errors"},
+		[]string{"The deployment reported 0 critical errors"},
+	)
+	if res.ContradictionCount != 1 || res.Results[0].ConflictType != TypeNumericalConflict {
+		t.Fatalf("expected NUMERICAL_CONFLICT against zero premise, got %+v", res)
 	}
 }
