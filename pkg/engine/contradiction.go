@@ -59,7 +59,7 @@ type ContradictionEngine struct {
 
 // NewContradictionEngine initializes the engine with default float tolerance.
 func NewContradictionEngine(tolerance float64) *ContradictionEngine {
-	if tolerance <= 0 || math.IsNaN(tolerance) {
+	if tolerance <= 0 || math.IsNaN(tolerance) || math.IsInf(tolerance, 0) {
 		tolerance = 0.05 // default 5% tolerance
 	}
 	return &ContradictionEngine{
@@ -148,11 +148,18 @@ func (e *ContradictionEngine) evaluatePair(claim, premise string) ClaimPairResul
 			// Find closest counterpart in premise
 			minDelta := math.MaxFloat64
 			for _, pVal := range premiseNums {
-				if pVal != 0 {
-					d := math.Abs(cVal-pVal) / math.Abs(pVal)
-					if d < minDelta {
-						minDelta = d
+				var d float64
+				if pVal == 0 {
+					if cVal == 0 {
+						d = 0.0
+					} else {
+						d = math.Abs(cVal)
 					}
+				} else {
+					d = math.Abs(cVal-pVal) / math.Abs(pVal)
+				}
+				if d < minDelta {
+					minDelta = d
 				}
 			}
 
