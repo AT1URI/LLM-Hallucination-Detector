@@ -81,4 +81,16 @@ func TestConformalCalibrator_ValidationErrors(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error when all scores are NaN")
 	}
+
+	// NaN alpha falls back to defaultAlpha instead of corrupting QuantileThreshold
+	cal, err := NewConformalCalibrator([]float64{0.2, 0.5, 0.8}, math.NaN(), 1.0)
+	if err != nil {
+		t.Fatalf("unexpected init error: %v", err)
+	}
+	if cal.Alpha() != defaultAlpha {
+		t.Fatalf("expected defaultAlpha %f for NaN alpha, got %f", defaultAlpha, cal.Alpha())
+	}
+	if math.IsNaN(cal.QuantileThreshold()) {
+		t.Fatal("expected finite QuantileThreshold with NaN alpha fallback")
+	}
 }
