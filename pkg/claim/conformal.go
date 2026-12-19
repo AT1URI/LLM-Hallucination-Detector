@@ -26,7 +26,7 @@ func NewConformalCalibrator(calibrationScores []float64, alpha float64, temperat
 		return nil, errors.New("calibration scores cannot be empty")
 	}
 
-	if alpha <= 0.0 || alpha >= 1.0 {
+	if math.IsNaN(alpha) || math.IsInf(alpha, 0) || alpha <= 0.0 || alpha >= 1.0 {
 		alpha = defaultAlpha
 	}
 	if temperature <= 0.0 || math.IsNaN(temperature) || math.IsInf(temperature, 0) {
@@ -122,4 +122,9 @@ func (c *ConformalCalibrator) CalibrateProbability(rawProb float64) float64 {
 // ScoreCount returns the number of active calibration samples.
 func (c *ConformalCalibrator) ScoreCount() int {
 	return len(c.scores)
+}
+
+// Alpha returns the effective significance level configured for this calibrator.
+func (c *ConformalCalibrator) Alpha() float64 {
+	return c.alpha
 }
