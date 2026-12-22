@@ -43,6 +43,17 @@ func TestStripConversationalFillers(t *testing.T) {
 	if StripConversationalFillers(clean) != clean {
 		t.Fatal("should not alter text without fillers")
 	}
+
+	padded := "   As an AI, water freezes at zero degrees Celsius."
+	if got := StripConversationalFillers(padded); got != "water freezes at zero degrees Celsius." {
+		t.Fatalf("expected leading whitespace + filler trimmed, got %q", got)
+	}
+
+	// Non-ASCII lowercase expansion must not cause slice out-of-bounds panic
+	unicodeLead := "İİİİ short text"
+	if got := StripConversationalFillers(unicodeLead); got != unicodeLead {
+		t.Fatalf("expected untouched unicode text, got %q", got)
+	}
 }
 
 func TestValidateClaimContract(t *testing.T) {

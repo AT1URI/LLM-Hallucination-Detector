@@ -19,8 +19,11 @@ const (
 	MinPropositionWords = 3
 )
 
-// ANSI escape sequence regex
-var ansiRegex = regexp.MustCompile(`\x1b\[[0-9;]*[a-zA-Z]`)
+// ANSI escape sequence regex and sentence delimiter regex
+var (
+	ansiRegex              = regexp.MustCompile(`\x1b\[[0-9;]*[a-zA-Z]`)
+	sentenceDelimiterRegex = regexp.MustCompile(`[.!?;]+|\n+`)
+)
 
 // Common conversational filler prefixes that dilute proposition grounding
 var conversationalFillers = []string{
@@ -76,11 +79,10 @@ func SanitizeText(raw string) (string, bool, bool) {
 
 // StripConversationalFillers trims redundant LLM preambles from propositions.
 func StripConversationalFillers(text string) string {
-	lower := strings.ToLower(text)
+	trimmedInput := strings.TrimSpace(text)
 	for _, filler := range conversationalFillers {
-		if strings.HasPrefix(lower, filler) {
-			trimmed := text[len(filler):]
-			return strings.TrimSpace(trimmed)
+		if len(trimmedInput) >= len(filler) && strings.EqualFold(trimmedInput[:len(filler)], filler) {
+			return strings.TrimSpace(trimmedInput[len(filler):])
 		}
 	}
 	return text
@@ -121,8 +123,7 @@ func ExtractAtomicPropositions(paragraph string) ([]string, error) {
 	}
 
 	// Split by terminal punctuation (. ? !) or semicolons
-	delimiters := regexp.MustCompile(`[.!?;]+|\n+`)
-	segments := delimiters.Split(cleaned, -1)
+	segments := sentenceDelimiterRegex.Split(cleaned, -1)
 
 	var propositions []string
 	for _, seg := range segments {
