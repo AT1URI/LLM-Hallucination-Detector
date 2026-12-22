@@ -101,12 +101,23 @@ func VerifyRelationGrounding(candidate RelationTriple, referenceTriples []Relati
 	candPred := normalizePredicate(candidate.Predicate)
 	candObj := strings.ToLower(strings.TrimSpace(candidate.Object))
 
+	if candSub == "" || candPred == "" || candObj == "" {
+		return RelationVerificationResult{
+			Candidate:   candidate,
+			Status:      TripleStatusUngrounded,
+			Explanation: "Candidate triple is missing required subject, predicate, or object",
+		}
+	}
+
 	var contradictionEvidence *RelationTriple
 
 	for _, ref := range referenceTriples {
 		refSub := strings.ToLower(strings.TrimSpace(ref.Subject))
 		refPred := normalizePredicate(ref.Predicate)
 		refObj := strings.ToLower(strings.TrimSpace(ref.Object))
+		if refSub == "" || refPred == "" || refObj == "" {
+			continue
+		}
 
 		// Subject and predicate match
 		if (candSub == refSub || strings.Contains(candSub, refSub) || strings.Contains(refSub, candSub)) &&
@@ -124,7 +135,8 @@ func VerifyRelationGrounding(candidate RelationTriple, referenceTriples []Relati
 			}
 
 			// Same subject and predicate, but conflicting object -> CONTRADICTION
-			contradictionEvidence = &ref
+			ev := ref
+			contradictionEvidence = &ev
 		}
 	}
 
