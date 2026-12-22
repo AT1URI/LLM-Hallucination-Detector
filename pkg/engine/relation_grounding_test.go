@@ -114,3 +114,14 @@ func TestExtractRelationTriples_EmptyInput(t *testing.T) {
 		t.Fatalf("expected ErrEmptyRelationText, got: %v", err)
 	}
 }
+
+func TestVerifyRelationGrounding_EmptyFieldsDoNotFalseMatch(t *testing.T) {
+	refs := []RelationTriple{
+		{Subject: "Python", Predicate: "created", Object: "Guido van Rossum"},
+	}
+
+	res := VerifyRelationGrounding(RelationTriple{Subject: "", Predicate: "created", Object: ""}, refs)
+	if res.Status != TripleStatusUngrounded {
+		t.Fatalf("expected UNGROUNDED for empty candidate fields, got %s", res.Status)
+	}
+}
