@@ -54,6 +54,7 @@ func ExtractTemporalAnchors(text string) []TemporalAnchor {
 		seen[match] = true
 		t, err := time.Parse("2006-01-02", match)
 		if err == nil {
+			seen[strconv.Itoa(t.Year())] = true
 			anchors = append(anchors, TemporalAnchor{
 				RawText: match,
 				Year:    t.Year(),
