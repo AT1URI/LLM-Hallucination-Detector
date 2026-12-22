@@ -79,3 +79,13 @@ func TestVerifyTemporalConsistency_Ungrounded(t *testing.T) {
 		t.Fatalf("expected UNGROUNDED on zero temporal anchors, got %s", res.Status)
 	}
 }
+
+func TestExtractTemporalAnchors_NoDuplicateYearFromISODate(t *testing.T) {
+	anchors := ExtractTemporalAnchors("Released on 2021-04-15.")
+	if len(anchors) != 1 {
+		t.Fatalf("expected exactly 1 anchor for single ISO date, got %d: %+v", len(anchors), anchors)
+	}
+	if anchors[0].RawText != "2021-04-15" || anchors[0].Year != 2021 {
+		t.Fatalf("unexpected anchor: %+v", anchors[0])
+	}
+}
