@@ -80,10 +80,12 @@ var wordTokenRegex = regexp.MustCompile(`\b[a-zA-Z0-9_\-]+\b`)
 
 // NewEntailmentMatrixEngine initializes a matrix engine.
 func NewEntailmentMatrixEngine(cfg EntailmentMatrixConfig) *EntailmentMatrixEngine {
-	if cfg.MinEntailmentThreshold <= 0 || cfg.MinEntailmentThreshold > 1.0 {
+	if math.IsNaN(cfg.MinEntailmentThreshold) || math.IsInf(cfg.MinEntailmentThreshold, 0) ||
+		cfg.MinEntailmentThreshold <= 0 || cfg.MinEntailmentThreshold > 1.0 {
 		cfg.MinEntailmentThreshold = 0.35
 	}
-	if cfg.MinWordOverlapRatio <= 0 || cfg.MinWordOverlapRatio > 1.0 {
+	if math.IsNaN(cfg.MinWordOverlapRatio) || math.IsInf(cfg.MinWordOverlapRatio, 0) ||
+		cfg.MinWordOverlapRatio <= 0 || cfg.MinWordOverlapRatio > 1.0 {
 		cfg.MinWordOverlapRatio = 0.20
 	}
 	return &EntailmentMatrixEngine{config: cfg}
@@ -113,6 +115,7 @@ func (e *EntailmentMatrixEngine) BuildMatrix(claims []string, premises []string)
 	verifiedCount := 0
 	contradictedCount := 0
 	ungroundedCount := 0
+	contraEngine := NewContradictionEngine(0.05)
 
 	for i := 0; i < m; i++ {
 		grid[i] = make([]MatrixCell, n)
@@ -126,7 +129,7 @@ func (e *EntailmentMatrixEngine) BuildMatrix(claims []string, premises []string)
 
 		for j := 0; j < n; j++ {
 			premiseText := cleanPremises[j]
-			cell := e.evaluateCell(i, j, claimText, premiseText)
+			cell := e.evaluateCell(i, j, claimText, premiseText, contraEngine)
 			grid[i][j] = cell
 
 			if cell.Relation == RelationContradiction {
@@ -186,14 +189,13 @@ func (e *EntailmentMatrixEngine) BuildMatrix(claims []string, premises []string)
 	}, nil
 }
 
-func (e *EntailmentMatrixEngine) evaluateCell(i, j int, claim, premise string) MatrixCell {
+func (e *EntailmentMatrixEngine) evaluateCell(i, j int, claim, premise string, contraEngine *ContradictionEngine) MatrixCell {
 	claimTokens := extractTokenSet(claim)
 	premiseTokens := extractTokenSet(premise)
 
 	overlap := computeJaccardOverlap(claimTokens, premiseTokens)
 
 	// Check for direct polarity or numerical contradiction
-	contraEngine := NewContradictionEngine(0.05)
 	pairRes := contraEngine.evaluatePair(claim, premise)
 
 	relation := RelationNeutral

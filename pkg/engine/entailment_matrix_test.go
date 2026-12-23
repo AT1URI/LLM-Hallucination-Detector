@@ -2,6 +2,7 @@ package engine
 
 import (
 	"errors"
+	"math"
 	"sync"
 	"testing"
 )
@@ -135,4 +136,30 @@ func TestEntailmentMatrix_Concurrency(t *testing.T) {
 	}
 
 	wg.Wait()
+}
+
+func TestEntailmentMatrix_InvalidThresholdFallback(t *testing.T) {
+	cfg := EntailmentMatrixConfig{
+		MinEntailmentThreshold: math.NaN(),
+		MinWordOverlapRatio:    math.Inf(1),
+	}
+	engine := NewEntailmentMatrixEngine(cfg)
+
+	if engine.config.MinEntailmentThreshold != 0.35 {
+		t.Errorf("expected default MinEntailmentThreshold 0.35 for NaN, got %v", engine.config.MinEntailmentThreshold)
+	}
+	if engine.config.MinWordOverlapRatio != 0.20 {
+		t.Errorf("expected default MinWordOverlapRatio 0.20 for +Inf, got %v", engine.config.MinWordOverlapRatio)
+	}
+
+	matrix, err := engine.BuildMatrix(
+		[]string{"Neil Armstrong was the commander of Apollo 11."},
+		[]string{"Commander Neil Armstrong led the Apollo 11 mission."},
+	)
+	if err != nil {
+		t.Fatalf("unexpected error building matrix with fallback config: %v", err)
+	}
+	if matrix.VerifiedCount != 1 {
+		t.Errorf("expected 1 verified claim with fallback thresholds, got %d", matrix.VerifiedCount)
+	}
 }
