@@ -2,6 +2,7 @@ package engine
 
 import (
 	"errors"
+	"math"
 	"testing"
 )
 
@@ -100,5 +101,38 @@ func TestPropositionGraph_SelfLoopRejection(t *testing.T) {
 	err = g.AddConflict("loop", "loop", "self contradiction")
 	if !errors.Is(err, ErrSelfLoopDetected) {
 		t.Fatalf("expected ErrSelfLoopDetected on conflict, got %v", err)
+	}
+}
+
+func TestPropositionGraph_NaNAndDeterministicTieBreak(t *testing.T) {
+	g := NewPropositionGraph()
+
+	if err := g.AddProposition(PropositionNode{ID: "nan-node", Statement: "Invalid", Confidence: math.NaN()}); err == nil {
+		t.Fatal("expected error for NaN confidence, got nil")
+	}
+	if err := g.AddProposition(PropositionNode{ID: "inf-node", Statement: "Invalid", Confidence: math.Inf(1)}); err == nil {
+		t.Fatal("expected error for +Inf confidence, got nil")
+	}
+
+	_ = g.AddProposition(PropositionNode{ID: "alpha", Statement: "Claim A", Confidence: 0.75})
+	_ = g.AddProposition(PropositionNode{ID: "beta", Statement: "Claim B", Confidence: 0.75})
+
+	if err := g.AddEntailment("alpha", "beta", math.NaN()); err != nil {
+		t.Fatalf("unexpected AddEntailment error: %v", err)
+	}
+	if got := g.edges["alpha"]["beta"]; got != 1.0 {
+		t.Errorf("expected NaN entailment weight to fall back to 1.0, got %v", got)
+	}
+
+	_ = g.AddConflict("beta", "alpha", "equal tie")
+	pruned := g.ResolveContradictions()
+	if pruned != 1 {
+		t.Fatalf("expected 1 node pruned, got %d", pruned)
+	}
+	if g.nodes["alpha"].Pruned {
+		t.Errorf("expected lower alphanumeric ID 'alpha' to survive tie")
+	}
+	if !g.nodes["beta"].Pruned {
+		t.Errorf("expected higher alphanumeric ID 'beta' to be pruned on tie")
 	}
 }
