@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 )
 
@@ -46,7 +47,8 @@ func (g *PropositionGraph) AddProposition(node PropositionNode) error {
 	if node.ID == "" {
 		return errors.New("proposition_graph: node id cannot be empty")
 	}
-	if node.Confidence < 0.0 || node.Confidence > 1.0 {
+	if math.IsNaN(node.Confidence) || math.IsInf(node.Confidence, 0) ||
+		node.Confidence < 0.0 || node.Confidence > 1.0 {
 		return errors.New("proposition_graph: confidence must be in range [0.0, 1.0]")
 	}
 	if node.Polarity == 0 {
@@ -78,7 +80,7 @@ func (g *PropositionGraph) AddEntailment(fromID, toID string, weight float64) er
 	if _, ok := g.nodes[toID]; !ok {
 		return fmt.Errorf("%w: %s", ErrNodeNotFound, toID)
 	}
-	if weight <= 0.0 || weight > 1.0 {
+	if math.IsNaN(weight) || math.IsInf(weight, 0) || weight <= 0.0 || weight > 1.0 {
 		weight = 1.0
 	}
 
@@ -239,13 +241,27 @@ func (g *PropositionGraph) TopologicalSort() ([]string, error) {
 func (g *PropositionGraph) ResolveContradictions() (prunedCount int) {
 	seenPairs := make(map[string]bool)
 
-	for idA, conflictMap := range g.conflicts {
+	conflictIDs := make([]string, 0, len(g.conflicts))
+	for idA := range g.conflicts {
+		conflictIDs = append(conflictIDs, idA)
+	}
+	sort.Strings(conflictIDs)
+
+	for _, idA := range conflictIDs {
+		conflictMap := g.conflicts[idA]
 		nodeA := g.nodes[idA]
 		if nodeA.Pruned {
 			continue
 		}
 
-		for idB, rationale := range conflictMap {
+		peerIDs := make([]string, 0, len(conflictMap))
+		for idB := range conflictMap {
+			peerIDs = append(peerIDs, idB)
+		}
+		sort.Strings(peerIDs)
+
+		for _, idB := range peerIDs {
+			rationale := conflictMap[idB]
 			nodeB := g.nodes[idB]
 			if nodeB.Pruned {
 				continue
@@ -260,7 +276,7 @@ func (g *PropositionGraph) ResolveContradictions() (prunedCount int) {
 			// Resolution policy:
 			// 1. A premise (grounded in source documents) strictly defeats a derived / ungrounded claim.
 			// 2. If both are premises or neither is premise, higher confidence score wins.
-			// 3. In equal ties, reject both or lower alphanumeric id for determinism.
+			// 3. In equal ties, keep lower alphanumeric id and prune the higher id for determinism.
 			if nodeA.IsPremise && !nodeB.IsPremise {
 				nodeB.Pruned = true
 				nodeB.PruneReason = fmt.Sprintf("Contradicted by verified premise %s: %s", idA, rationale)
@@ -278,7 +294,7 @@ func (g *PropositionGraph) ResolveContradictions() (prunedCount int) {
 				nodeA.PruneReason = fmt.Sprintf("Contradicted with lower confidence (%.2f vs %.2f): %s", nodeA.Confidence, nodeB.Confidence, rationale)
 				prunedCount++
 			} else {
-				// Tie: prune nodeB
+				// Deterministic tie: prune higher alphanumeric ID (idB >= idA due to sorting).
 				nodeB.Pruned = true
 				nodeB.PruneReason = fmt.Sprintf("Contradicted under confidence tie with %s: %s", idA, rationale)
 				prunedCount++
