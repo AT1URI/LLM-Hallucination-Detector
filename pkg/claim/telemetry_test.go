@@ -1,6 +1,7 @@
 package claim
 
 import (
+	"math"
 	"strings"
 	"sync"
 	"testing"
@@ -128,5 +129,34 @@ func TestVerificationTelemetry_Concurrency(t *testing.T) {
 	snap := telem.Snapshot()
 	if snap.TotalVerifications != 1000 {
 		t.Fatalf("expected 1000 total verifications, got %d", snap.TotalVerifications)
+	}
+}
+
+func TestVerificationTelemetry_InvalidDurationAndSortedPrometheus(t *testing.T) {
+	telem := NewVerificationTelemetry(10, math.NaN())
+	if telem.anomalyThreshold != 3.0 {
+		t.Fatalf("expected default anomalyThreshold 3.0 for NaN, got %v", telem.anomalyThreshold)
+	}
+
+	telem.RecordVerification("  zeta-model  ", math.NaN(), "VERIFIED", false)
+	telem.RecordVerification("alpha-model", -15.0, "VERIFIED", false)
+	telem.RecordVerification("   ", math.Inf(1), "VERIFIED", false)
+
+	snap := telem.Snapshot()
+	if snap.MeanDurationMs != 0.0 || math.IsNaN(snap.MeanDurationMs) {
+		t.Fatalf("expected invalid durations clamped to 0.0, got mean=%v", snap.MeanDurationMs)
+	}
+	if _, exists := snap.ModelStats["   "]; exists {
+		t.Fatalf("expected whitespace-only model name to be ignored")
+	}
+	if snap.ModelStats["zeta-model"] != 1 || snap.ModelStats["alpha-model"] != 1 {
+		t.Fatalf("expected trimmed model stats, got %+v", snap.ModelStats)
+	}
+
+	prom := telem.ExportPrometheus()
+	alphaIdx := strings.Index(prom, `model="alpha-model"`)
+	zetaIdx := strings.Index(prom, `model="zeta-model"`)
+	if alphaIdx == -1 || zetaIdx == -1 || alphaIdx > zetaIdx {
+		t.Fatalf("expected sorted model metrics in Prometheus export:\n%s", prom)
 	}
 }
