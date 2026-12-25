@@ -48,7 +48,7 @@ func NewVerificationTelemetry(windowSize int, anomalyThreshold float64) *Verific
 	if windowSize <= 0 {
 		windowSize = 1000
 	}
-	if anomalyThreshold <= 0.0 {
+	if math.IsNaN(anomalyThreshold) || math.IsInf(anomalyThreshold, 0) || anomalyThreshold <= 0.0 {
 		anomalyThreshold = 3.0
 	}
 	return &VerificationTelemetry{
@@ -79,10 +79,14 @@ func (t *VerificationTelemetry) RecordVerification(model string, durationMs floa
 		t.refutedClaims++
 	}
 
+	model = strings.TrimSpace(model)
 	if model != "" {
 		t.modelCounts[model]++
 	}
 
+	if math.IsNaN(durationMs) || math.IsInf(durationMs, 0) || durationMs < 0.0 {
+		durationMs = 0.0
+	}
 	t.recentDurations[t.headIndex] = durationMs
 	t.headIndex = (t.headIndex + 1) % t.windowSize
 	if t.count < t.windowSize {
@@ -228,8 +232,13 @@ func (t *VerificationTelemetry) ExportPrometheus() string {
 	if len(snap.ModelStats) > 0 {
 		sb.WriteString("# HELP hallucidetect_model_verifications_total Total verifications partitioned by generator model.\n")
 		sb.WriteString("# TYPE hallucidetect_model_verifications_total counter\n")
-		for model, count := range snap.ModelStats {
-			sb.WriteString(fmt.Sprintf("hallucidetect_model_verifications_total{model=\"%s\"} %d\n", model, count))
+		models := make([]string, 0, len(snap.ModelStats))
+		for model := range snap.ModelStats {
+			models = append(models, model)
+		}
+		sort.Strings(models)
+		for _, model := range models {
+			sb.WriteString(fmt.Sprintf("hallucidetect_model_verifications_total{model=\"%s\"} %d\n", model, snap.ModelStats[model]))
 		}
 	}
 
