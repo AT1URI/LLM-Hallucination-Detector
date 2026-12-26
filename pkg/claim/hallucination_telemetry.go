@@ -64,10 +64,12 @@ func NewHallucinationTelemetryRotary(maxHistory int, alertRateThreshold float64,
 	if maxHistory <= 0 {
 		maxHistory = 1000
 	}
-	if alertRateThreshold <= 0 || alertRateThreshold > 1.0 {
+	if math.IsNaN(alertRateThreshold) || math.IsInf(alertRateThreshold, 0) ||
+		alertRateThreshold <= 0 || alertRateThreshold > 1.0 {
 		alertRateThreshold = 0.25
 	}
-	if lowConfThreshold <= 0 || lowConfThreshold > 1.0 {
+	if math.IsNaN(lowConfThreshold) || math.IsInf(lowConfThreshold, 0) ||
+		lowConfThreshold <= 0 || lowConfThreshold > 1.0 {
 		lowConfThreshold = 0.60
 	}
 
@@ -99,12 +101,16 @@ func (r *HallucinationTelemetryRotary) RecordEvaluation(claimID, docID string, v
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
+	if math.IsNaN(latencyMs) || math.IsInf(latencyMs, 0) || latencyMs < 0 {
+		latencyMs = 0
+	}
+
 	event := HallucinationEvent{
 		ClaimID:    trimmedID,
 		DocumentID: strings.TrimSpace(docID),
 		Verdict:    verdict,
 		Confidence: confidence,
-		LatencyMs:  math.Max(0, latencyMs),
+		LatencyMs:  latencyMs,
 		Timestamp:  ts,
 	}
 
