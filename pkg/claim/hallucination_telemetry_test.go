@@ -2,6 +2,7 @@ package claim
 
 import (
 	"errors"
+	"math"
 	"strings"
 	"sync"
 	"testing"
@@ -161,5 +162,28 @@ func TestHallucinationTelemetryRotary_Concurrency(t *testing.T) {
 	summary := rotary.GetSummary()
 	if summary.TotalEvaluated != 50 {
 		t.Errorf("expected 50 concurrently recorded events, got %d", summary.TotalEvaluated)
+	}
+}
+
+func TestHallucinationTelemetryRotary_NaNThresholdAndLatency(t *testing.T) {
+	rotary := NewHallucinationTelemetryRotary(20, math.NaN(), math.Inf(1))
+	if rotary.hallucinationAlertThreshold != 0.25 {
+		t.Fatalf("expected default alertRateThreshold 0.25 for NaN, got %v", rotary.hallucinationAlertThreshold)
+	}
+	if rotary.lowConfidenceThreshold != 0.60 {
+		t.Fatalf("expected default lowConfThreshold 0.60 for +Inf, got %v", rotary.lowConfidenceThreshold)
+	}
+
+	now := time.Now()
+	if err := rotary.RecordEvaluation("c-nan", "doc", VerdictVerified, 0.9, math.NaN(), now); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if err := rotary.RecordEvaluation("c-inf", "doc", VerdictVerified, 0.9, math.Inf(1), now); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	summary := rotary.GetSummary()
+	if summary.MeanLatencyMs != 0.0 || math.IsNaN(summary.MeanLatencyMs) {
+		t.Fatalf("expected NaN/Inf latency clamped to 0.0, got MeanLatencyMs=%v", summary.MeanLatencyMs)
 	}
 }
