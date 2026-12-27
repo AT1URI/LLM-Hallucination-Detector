@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"math"
 	"sync"
 	"time"
 )
@@ -80,7 +81,8 @@ func NewHallucinationDriftGuard(cfg DriftGuardConfig) *HallucinationDriftGuard {
 	if cfg.WindowSize <= 0 {
 		cfg.WindowSize = 20
 	}
-	if cfg.DriftThresholdPct <= 0 {
+	if math.IsNaN(cfg.DriftThresholdPct) || math.IsInf(cfg.DriftThresholdPct, 0) ||
+		cfg.DriftThresholdPct <= 0 || cfg.DriftThresholdPct > 100.0 {
 		cfg.DriftThresholdPct = 50.0
 	}
 	if cfg.ConsecutiveFailureLimit <= 0 {
@@ -105,6 +107,12 @@ func NewHallucinationDriftGuard(cfg DriftGuardConfig) *HallucinationDriftGuard {
 
 // RecordClaim records an evaluated claim outcome and updates the drift state machine.
 func (g *HallucinationDriftGuard) RecordClaim(claimID string, isHallucination bool, confidence float64) (GuardState, bool) {
+	if math.IsNaN(confidence) || math.IsInf(confidence, 0) || confidence < 0.0 {
+		confidence = 0.0
+	} else if confidence > 1.0 {
+		confidence = 1.0
+	}
+
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
