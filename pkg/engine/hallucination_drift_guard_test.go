@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"math"
 	"sync"
 	"testing"
 	"time"
@@ -160,5 +161,24 @@ func TestHallucinationDriftGuard_Concurrency(t *testing.T) {
 	snap := guard.Snapshot()
 	if snap.WindowClaims > cfg.WindowSize {
 		t.Fatalf("window exceeded size: %d", snap.WindowClaims)
+	}
+}
+
+func TestHallucinationDriftGuard_InvalidThresholdAndConfidence(t *testing.T) {
+	cfg := DefaultDriftGuardConfig()
+	cfg.DriftThresholdPct = math.NaN()
+	guard := NewHallucinationDriftGuard(cfg)
+
+	if guard.config.DriftThresholdPct != 50.0 {
+		t.Fatalf("expected default DriftThresholdPct 50.0 for NaN, got %v", guard.config.DriftThresholdPct)
+	}
+
+	guard.RecordClaim("nan-conf", false, math.NaN())
+	guard.RecordClaim("high-conf", false, 2.5)
+	if guard.history[0].confidence != 0.0 {
+		t.Errorf("expected NaN confidence clamped to 0.0, got %v", guard.history[0].confidence)
+	}
+	if guard.history[1].confidence != 1.0 {
+		t.Errorf("expected >1 confidence clamped to 1.0, got %v", guard.history[1].confidence)
 	}
 }
