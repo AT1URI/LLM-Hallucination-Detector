@@ -202,3 +202,17 @@ func TestEntailmentCircuitBreaker_Concurrency(t *testing.T) {
 		t.Fatalf("expected 500 requests, got %d", stats.TotalRequests)
 	}
 }
+
+func TestEntailmentCircuitBreaker_NilFnAndNilGraph(t *testing.T) {
+	cb := NewEntailmentCircuitBreaker(DefaultCircuitBreakerConfig())
+
+	score, fb, err := cb.Execute(context.Background(), nil, 0.25)
+	if !fb || err == nil || score != 0.25 {
+		t.Fatalf("expected fallback error for nil fn, got score=%v fb=%v err=%v", score, fb, err)
+	}
+
+	order, pruned, err := cb.DetectAndResolveCycles(nil, []string{"A"})
+	if err != nil || pruned || order != nil {
+		t.Fatalf("expected empty result for nil graph, got order=%v pruned=%v err=%v", order, pruned, err)
+	}
+}
