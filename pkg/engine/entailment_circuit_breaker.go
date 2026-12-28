@@ -107,6 +107,11 @@ func (cb *EntailmentCircuitBreaker) Execute(
 		cb.fallbackCount.Add(1)
 		return fallbackScore, true, nil
 	}
+	if fn == nil {
+		cb.recordFailure()
+		cb.fallbackCount.Add(1)
+		return fallbackScore, true, errors.New("entailment function cannot be nil")
+	}
 
 	// Channel execution with context cancellation
 	type callResult struct {
@@ -190,6 +195,9 @@ func (cb *EntailmentCircuitBreaker) recordFailure() {
 // DetectAndResolveCycles analyzes proposition graph adjacency and prunes back-edges that create deadlock loops.
 // Returns the topologically sorted evaluation order and a boolean indicating whether cycles were pruned.
 func (cb *EntailmentCircuitBreaker) DetectAndResolveCycles(graph map[string][]string, rootNodes []string) ([]string, bool, error) {
+	if graph == nil {
+		return nil, false, nil
+	}
 	visited := make(map[string]int) // 0: unvisited, 1: visiting (in stack), 2: fully explored
 	var order []string
 	cyclePruned := false
