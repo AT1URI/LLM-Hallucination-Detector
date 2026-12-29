@@ -55,6 +55,11 @@ func (cb *NLICircuitBreaker) Execute(fn func() (float64, error)) (float64, bool,
 	}
 	cb.mu.Unlock()
 
+	if fn == nil {
+		cb.recordFailure()
+		return 0.5, true, errors.New("nli: execution function cannot be nil")
+	}
+
 	score, err := fn()
 	if err != nil {
 		cb.recordFailure()
@@ -95,4 +100,13 @@ func (cb *NLICircuitBreaker) State() string {
 	cb.mu.RLock()
 	defer cb.mu.RUnlock()
 	return cb.state
+}
+
+// Reset restores the circuit breaker to CLOSED and clears consecutive counters.
+func (cb *NLICircuitBreaker) Reset() {
+	cb.mu.Lock()
+	defer cb.mu.Unlock()
+	cb.state = "CLOSED"
+	cb.consecutiveFailures = 0
+	cb.consecutiveSuccesses = 0
 }
