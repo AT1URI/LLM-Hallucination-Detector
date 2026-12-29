@@ -37,3 +37,19 @@ func TestNLICircuitBreaker_TripAndFallback(t *testing.T) {
 		t.Fatalf("expected state=CLOSED after recovery, got %s", cb.State())
 	}
 }
+
+func TestNLICircuitBreaker_NilFnAndReset(t *testing.T) {
+	cb := NewNLICircuitBreaker(1, 1, time.Second)
+	score, fallback, err := cb.Execute(nil)
+	if !fallback || err == nil || score != 0.5 {
+		t.Fatalf("expected fallback error for nil fn, got score=%v fb=%v err=%v", score, fallback, err)
+	}
+	if cb.State() != "OPEN" {
+		t.Fatalf("expected OPEN after nil fn failure, got %s", cb.State())
+	}
+
+	cb.Reset()
+	if cb.State() != "CLOSED" {
+		t.Fatalf("expected CLOSED after Reset, got %s", cb.State())
+	}
+}
